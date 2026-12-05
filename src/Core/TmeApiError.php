@@ -1,0 +1,35 @@
+<?php declare(strict_types=1);
+
+namespace TaxApiTme\Core;
+
+/**
+ * Why a TME call gave no answer; the boundary words it (code plus detail, no user text in the core).
+ */
+final class TmeApiError extends \RuntimeException
+{
+    private function __construct(public readonly string $reason, public readonly string $detail)
+    {
+        parent::__construct($reason . ': ' . $detail);
+    }
+
+    public static function emptyQuery(): self
+    {
+        return new self('empty_query', '');
+    }
+
+    public static function noKey(): self
+    {
+        return new self('no_key', '');
+    }
+
+    /** TME answered with an error, or the client was refused. */
+    public static function refused(string $message): self
+    {
+        return new self('refused', $message);
+    }
+
+    public static function unreachable(string $message): self
+    {
+        return new self('unreachable', $message);
+    }
+}
