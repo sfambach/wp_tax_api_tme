@@ -30,5 +30,6 @@ return [
         'Token'                                                                                                                                 => 'Token',
         'needs the Taxonomy Modeller %s or later.'                                                                                              => 'braucht den Taxonomy Modeller ab %s.',
         'stored — leave empty to keep it'                                                                                                       => 'gespeichert — leer lassen, um ihn zu behalten',
+        'The %s calls of today are used up; searches made before still show.' => 'Die %s Abfragen von heute sind aufgebraucht; frühere Suchen werden weiter angezeigt.',
     ],
 ];

@@ -8,7 +8,7 @@ TME connection for the [Taxonomy Modeller](https://github.com/sfambach/wp-taxono
   wp-config.php — the purchasing page «Einkauf» of [Taxmod Stock](https://github.com/sfambach/wp_tax_stock) shows
   TME offers per position beside those of the other suppliers (filter `taxmod_supplier_offers`, D-1027 E6): number,
   maker and maker number, stock, minimum quantity and the price of the break the quantity reaches. Net prices in euro for Germany. Every call is signed (HMAC-SHA1, `ApiSignature`).
-  A search is kept for an hour. The tab has a test search.
+  A search is kept for an hour; every call keeps the limits (at most 2 calls a second, `Throttle`). The tab has a test search.
 - **Not yet:** cart and order history.
 
 Every shop connection is a module of its own (D-1006,

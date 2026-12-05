@@ -46,6 +46,7 @@ final class TmeClient
     {
         [$token, $secret] = $this->keys->pair() ?? throw TmeApiError::noKey();
         $call             = TmeSearch::signed($action, $parameters, $token, $secret);
+        Throttle::before();
         $response         = wp_remote_post($call['url'], ['timeout' => 15, 'body' => $call['body']]);
 
         if (is_wp_error($response)) {

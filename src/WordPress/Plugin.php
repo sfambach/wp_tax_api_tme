@@ -154,6 +154,8 @@ final class Plugin
         return match ($e->reason) {
             'no_key'      => __('No TME token stored.', 'taxapitme'),
             'empty_query' => __('Nothing to search for.', 'taxapitme'),
+            /* translators: %s: the calls allowed per day */
+            'day_used'    => sprintf(__('The %s calls of today are used up; searches made before still show.', 'taxapitme'), $e->detail),
             /* translators: %s: TME's message */
             'refused'     => sprintf(__('TME refused: %s', 'taxapitme'), $e->detail),
             /* translators: %s: the transport error */
