@@ -7,7 +7,7 @@ use Taxmod\WordPress\Admin\ListPage;
 use TaxApiTme\Core\TmeApiError;
 
 /**
- * The boundary: a tab on the modeller's Configuration page with token, app secret and a test search, and the
+ * The boundary: a tab on the modeller's Configuration page with private key, application secret and a test search, and the
  * search as offers for the purchasing page of Taxmod Stock (filter `taxmod_supplier_offers`, D-1027 E6), beside those of
  * Mouser, DigiKey, Farnell and LCSC.
  *
@@ -93,11 +93,11 @@ final class Plugin
         $placeholder = $keys->isStored() ? __('stored — leave empty to keep it', 'taxapitme') : '';
         $html       .= $keys->fromConstant()
             ? '<p>' . esc_html__('The keys come from TAXTME_TOKEN and TAXTME_SECRET in wp-config.php.', 'taxapitme') . '</p>'
-            : '<table class="form-table" role="presentation"><tbody><tr><th scope="row"><label for="taxapitme_token">' . esc_html__('Token', 'taxapitme') . '</label></th><td>'
+            : '<table class="form-table" role="presentation"><tbody><tr><th scope="row"><label for="taxapitme_token">' . esc_html__('Private key', 'taxapitme') . '</label></th><td>'
                 . ListPage::field(InputKind::Secret, 'taxapitme_token', '', ['id' => 'taxapitme_token', 'size' => 40, 'placeholder' => $placeholder]) . '</td></tr>'
                 . '<tr><th scope="row"><label for="taxapitme_secret">' . esc_html__('App secret', 'taxapitme') . '</label></th><td>'
                 . ListPage::field(InputKind::Secret, 'taxapitme_secret', '', ['id' => 'taxapitme_secret', 'size' => 40, 'placeholder' => $placeholder])
-                . '<p class="description">' . esc_html__('From developers.tme.eu › My applications: the private token and the app secret. Both are stored encrypted.', 'taxapitme') . '</p>'
+                . '<p class="description">' . esc_html__('From developers.tme.eu › My applications (API v2): the private key and the application secret. Both are stored encrypted.', 'taxapitme') . '</p>'
                 . ($keys->isStored() ? '<p><label>' . ListPage::field(InputKind::Flag, 'taxapitme_forget') . ' ' . esc_html__('Delete the stored keys', 'taxapitme') . '</label></p>' : '')
                 . '</td></tr></tbody></table>';
 
@@ -161,7 +161,7 @@ final class Plugin
     private static function message(TmeApiError $e): string
     {
         return match ($e->reason) {
-            'no_key'      => __('No TME token stored.', 'taxapitme'),
+            'no_key'      => __('No TME private key stored.', 'taxapitme'),
             'empty_query' => __('Nothing to search for.', 'taxapitme'),
             /* translators: %s: the calls allowed per day */
             'busy'        => __('Too many calls just now; the supplier is left alone for a minute.', 'taxapitme'),
@@ -177,7 +177,7 @@ final class Plugin
     public static function guide(): string
     {
         return '<ol><li>' . esc_html__('Sign in at developers.tme.eu with the TME account and register an application; TME unlocks it after a short check.', 'taxapitme') . '</li><li>'
-            . esc_html__('Enter its private token and app secret under «API» and try the test search, with words or a TME symbol.', 'taxapitme') . '</li></ol><p>'
+            . esc_html__('Enter its private key and application secret under «API» and try the test search, with words or a TME symbol.', 'taxapitme') . '</li></ol><p>'
             . esc_html__('The purchasing page of Taxmod Stock then shows TME offers per position, net prices in euro for Germany. A search is kept for an hour.', 'taxapitme') . '</p>';
     }
 }

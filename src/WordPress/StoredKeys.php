@@ -5,7 +5,7 @@ namespace TaxApiTme\WordPress;
 use Taxmod\WordPress\Import\StoredSecret;
 
 /**
- * Token and app secret of the TME API application (developers.tme.eu › My applications, the private token),
+ * Private key and application secret of the TME API v2 application (developers.tme.eu › My applications),
  * each in the modeller's sealed store (D-951, D-1409); constants in wp-config.php go first (D-944).
  */
 final class StoredKeys
@@ -19,7 +19,7 @@ final class StoredKeys
         $this->secret = new StoredSecret('taxmod_tme_secret', 'tme', 'TAXTME_SECRET');
     }
 
-    /** @return array{0: string, 1: string}|null token and secret, when both are there */
+    /** @return array{0: string, 1: string}|null private key and application secret, when both are there */
     public function pair(): ?array
     {
         $id     = $this->id->value();

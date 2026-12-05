@@ -3,56 +3,84 @@
 namespace TaxApiTme\Core;
 
 /**
- * TME's API: a search for words or a TME symbol (Products/Search), then prices and stock of the symbols found
- * (Products/GetPricesAndStocks), read together into offers for the purchasing page of Taxmod Stock (filter
- * `taxmod_supplier_offers`, D-1027 E6). Every call is signed: HMAC-SHA1 with the app secret over method, address and the
- * sorted parameters (OAuth style), sent as `ApiSignature`.
+ * TME's API v2 (applications created after 14.05.2026 only work with it): an access token by OAuth 2.0 client
+ * credentials (HTTP Basic with the private key and the application secret), a search for words or a TME symbol
+ * (GET products/search), then prices and stock of the symbols found (GET products/data), read together into offers for
+ * the purchasing page of Taxmod Stock (filter `taxmod_supplier_offers`, D-1027 E6).
  *
  * ```mermaid
  * flowchart LR
- *   Q["Bezeichnung / TME-Symbol"] --> S["POST Products/Search"] --> Y["Symbole"] --> P["POST Products/GetPricesAndStocks (EUR)"] --> O["Angebote: Nr., Preis für Menge, Lager"]
+ *   T["POST auth/token (Basic)"] --> S["GET products/search"] --> Y["Symbole"] --> P["GET products/data (prices, stock, EUR)"] --> O["Angebote"]
  * ```
  *
- * @see https://developers.tme.eu/documentation/
+ * @see https://developers.tme.eu/en/api-doc/v2
+ * @see https://developers.tme.eu/openapi.json
  */
 final class TmeSearch
 {
     public const MERCHANT = 'TME';
-    public const BASE     = 'https://api.tme.eu/';
-    public const SEARCH   = 'Products/Search';
-    public const PRICES   = 'Products/GetPricesAndStocks';
+    public const BASE     = 'https://api.tme.eu';
+    public const TOKEN    = '/auth/token';
+    public const SEARCH   = '/products/search';
+    public const DATA     = '/products/data';
 
-    /** Symbols priced per search; TME answers 20 per page and prices up to 50 symbols in one call. */
+    /** Symbols priced per search; TME prices up to 50 symbols in one call. */
     private const RECORDS = 10;
 
     /**
-     * The address and form body of a signed call.
+     * The headers and form body of the token request.
      *
-     * @param array<string, string|int> $parameters flat, arrays already as `SymbolList[0]` …
-     * @return array{url: string, body: array<string, string>}
+     * @return array{headers: array<string, string>, body: string}
      */
-    public static function signed(string $action, array $parameters, #[\SensitiveParameter] string $token, #[\SensitiveParameter] string $secret): array
+    public static function tokenRequest(#[\SensitiveParameter] string $key, #[\SensitiveParameter] string $secret): array
     {
-        $url                      = self::BASE . $action . '.json';
-        $parameters['Token']      = $token;
-        $parameters               = array_map('strval', $parameters);
-        ksort($parameters, SORT_STRING);
-        $base                     = 'POST&' . rawurlencode($url) . '&' . rawurlencode(http_build_query($parameters, '', '&', PHP_QUERY_RFC3986));
-        $parameters['ApiSignature'] = base64_encode(hash_hmac('sha1', $base, $secret, true));
-
-        return ['url' => $url, 'body' => $parameters];
+        return [
+            'headers' => ['Authorization' => 'Basic ' . base64_encode($key . ':' . $secret), 'Content-Type' => 'application/x-www-form-urlencoded', 'Accept' => 'application/json'],
+            'body'    => 'grant_type=client_credentials',
+        ];
     }
 
-    /** @return array<string, string> the parameters of a search */
-    public static function searchParameters(string $query): array
+    /**
+     * @param array<string, mixed> $answer
+     * @return array{0: string, 1: int} access token and its lifetime in seconds
+     */
+    public static function token(array $answer): array
+    {
+        $token = trim((string) ($answer['access_token'] ?? ''));
+
+        if ($token === '') {
+            throw TmeApiError::refused(self::errorText($answer) ?? 'no access token');
+        }
+
+        return [$token, max(60, (int) ($answer['expires_in'] ?? 600))];
+    }
+
+    /** @return array<string, string> headers of a data call */
+    public static function headers(string $token): array
+    {
+        return ['Authorization' => 'Bearer ' . $token, 'Accept' => 'application/json'];
+    }
+
+    /** The address of a search for words or a TME symbol. */
+    public static function searchUrl(string $query): string
     {
         $query = trim($query);
 
-        if ($query === '') {
+        if (mb_strlen($query) < 2) {
             throw TmeApiError::emptyQuery();
         }
 
-        return ['SearchPlain' => $query, 'Country' => 'DE', 'Language' => 'DE'];
+        return self::BASE . self::SEARCH . '?' . self::query(['country' => 'DE', 'scope' => ['products'], 'phrase' => mb_substr($query, 0, 40), 'limit' => self::RECORDS]);
+    }
+
+    /**
+     * The address of prices and stock for symbols, in euro.
+     *
+     * @param list<string> $symbols
+     */
+    public static function dataUrl(array $symbols, string $currency = 'EUR'): string
+    {
+        return self::BASE . self::DATA . '?' . self::query(['country' => 'DE', 'currency' => $currency, 'scope' => ['prices', 'stock'], 'symbols' => array_values(array_slice($symbols, 0, 50))]);
     }
 
     /**
@@ -66,8 +94,8 @@ final class TmeSearch
         self::check($answer);
         $out = [];
 
-        foreach ((array) ($answer['Data']['ProductList'] ?? []) as $product) {
-            $symbol = is_array($product) ? trim((string) ($product['Symbol'] ?? '')) : '';
+        foreach ((array) ($answer['data']['products']['elements'] ?? []) as $product) {
+            $symbol = is_array($product) ? trim((string) ($product['symbol'] ?? '')) : '';
 
             if ($symbol !== '' && count($out) < self::RECORDS) {
                 $out[$symbol] = $product;
@@ -78,36 +106,20 @@ final class TmeSearch
     }
 
     /**
-     * @param list<string> $symbols
-     * @return array<string, string>
-     */
-    public static function priceParameters(array $symbols, string $currency = 'EUR'): array
-    {
-        $parameters = ['Country' => 'DE', 'Language' => 'DE', 'Currency' => $currency, 'GrossPrices' => 'false'];
-
-        foreach (array_values($symbols) as $i => $symbol) {
-            $parameters['SymbolList[' . $i . ']'] = $symbol;
-        }
-
-        return $parameters;
-    }
-
-    /**
-     * The search's products with prices and stock from the price answer.
+     * The search's products with prices and stock from the data answer.
      *
      * @param array<string, array<string, mixed>> $products from {@see products()}
-     * @param array<string, mixed>                $prices   the answer of Products/GetPricesAndStocks
+     * @param array<string, mixed>                $data     the answer of products/data
      * @return list<array{merchant: string, number: string, maker: string, maker_number: string, description: string, stock: int, price: string|null, currency: string, min: int, mult: int, url: string}>
      */
-    public static function offers(array $products, array $prices, int $quantity): array
+    public static function offers(array $products, array $data, int $quantity): array
     {
-        self::check($prices);
-        $currency = (string) ($prices['Data']['Currency'] ?? 'EUR');
-        $priced   = [];
+        self::check($data);
+        $priced = [];
 
-        foreach ((array) ($prices['Data']['ProductList'] ?? []) as $row) {
-            if (is_array($row) && trim((string) ($row['Symbol'] ?? '')) !== '') {
-                $priced[trim((string) $row['Symbol'])] = $row;
+        foreach ((array) ($data['data']['elements'] ?? []) as $row) {
+            if (is_array($row) && trim((string) ($row['symbol'] ?? '')) !== '') {
+                $priced[trim((string) $row['symbol'])] = $row;
             }
         }
 
@@ -117,25 +129,25 @@ final class TmeSearch
             $row    = $priced[$symbol] ?? [];
             $breaks = [];
 
-            foreach ((array) ($row['PriceList'] ?? []) as $break) {
-                if (is_array($break) && is_numeric($break['PriceValue'] ?? null)) {
-                    $breaks[] = [(int) ($break['Amount'] ?? 1), $break['PriceValue']];
+            foreach ((array) ($row['prices']['elements'] ?? []) as $break) {
+                if (is_array($break) && is_numeric($break['price'] ?? null)) {
+                    $breaks[] = [(int) ($break['amount'] ?? 1), $break['price']];
                 }
             }
 
-            $page  = trim((string) ($product['ProductInformationPage'] ?? ''));
-            $out[] = [
+            $makers = array_values(array_filter(array_map('strval', (array) ($product['manufacturer_symbols'] ?? [])), static fn (string $s): bool => trim($s) !== ''));
+            $out[]  = [
                 'merchant'     => self::MERCHANT,
                 'number'       => (string) $symbol,
-                'maker'        => trim((string) ($product['Producer'] ?? '')),
-                'maker_number' => trim((string) ($product['OriginalSymbol'] ?? '')),
-                'description'  => trim((string) ($product['Description'] ?? '')),
-                'stock'        => (int) ($row['Amount'] ?? 0),
+                'maker'        => trim((string) ($product['manufacturer']['name'] ?? '')),
+                'maker_number' => trim($makers[0] ?? ''),
+                'description'  => trim((string) ($product['description'] ?? '')),
+                'stock'        => (int) ($row['stock_quantity'] ?? 0),
                 'price'        => PriceBreaks::pick($breaks, $quantity),
-                'currency'     => $breaks === [] ? '' : $currency,
-                'min'          => max(1, (int) ($product['MinAmount'] ?? 1)),
-                'mult'         => max(1, (int) ($product['Multiples'] ?? 1)),
-                'url'          => $page === '' ? 'https://www.tme.eu/de/details/' . rawurlencode(strtolower((string) $symbol)) . '/' : (str_starts_with($page, '//') ? 'https:' . $page : $page),
+                'currency'     => $breaks === [] ? '' : (string) ($row['prices']['currency'] ?? 'EUR'),
+                'min'          => max(1, (int) ($product['minimal_amount'] ?? 1)),
+                'mult'         => max(1, (int) ($product['multiples'] ?? 1)),
+                'url'          => 'https://www.tme.eu/de/details/' . rawurlencode(strtolower((string) $symbol)) . '/',
             ];
         }
 
@@ -143,12 +155,42 @@ final class TmeSearch
     }
 
     /** @param array<string, mixed> $answer */
+    public static function errorText(array $answer): ?string
+    {
+        foreach (['error_description', 'message', 'error', 'detail', 'title'] as $key) {
+            if (is_string($answer[$key] ?? null) && trim($answer[$key]) !== '') {
+                return trim($answer[$key]);
+            }
+        }
+
+        return null;
+    }
+
+    /** @param array<string, mixed> $answer */
     private static function check(array $answer): void
     {
-        $status = (string) ($answer['Status'] ?? '');
+        $status = strtoupper((string) ($answer['status'] ?? 'OK'));
 
-        if ($status !== 'OK') {
-            throw TmeApiError::refused(trim($status . ' ' . (string) ($answer['ErrorMessage'] ?? '')) ?: 'no status');
+        if ($status !== 'OK' || ! isset($answer['data'])) {
+            throw TmeApiError::refused(trim($status . ' ' . (self::errorText($answer) ?? '')) ?: 'no data');
         }
+    }
+
+    /**
+     * Lists as `name[]=a&name[]=b`, as the API asks.
+     *
+     * @param array<string, string|int|list<string>> $parameters
+     */
+    private static function query(array $parameters): string
+    {
+        $parts = [];
+
+        foreach ($parameters as $name => $value) {
+            foreach (is_array($value) ? $value : [$value] as $one) {
+                $parts[] = rawurlencode($name . (is_array($value) ? '[]' : '')) . '=' . rawurlencode((string) $one);
+            }
+        }
+
+        return implode('&', $parts);
     }
 }

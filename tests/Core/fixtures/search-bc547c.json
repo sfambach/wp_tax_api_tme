@@ -1,4 +1,4 @@
-{"Status": "OK", "Data": {"ProductList": [
-  {"Symbol": "BC547C", "OriginalSymbol": "BC547C", "Producer": "DIOTEC SEMICONDUCTOR", "Description": "Transistor: NPN; bipolar; 45V; 0,1A; 0,5W; TO92", "MinAmount": 10, "Multiples": 10, "Unit": "pcs", "ProductInformationPage": "//www.tme.eu/de/details/bc547c/tht-npn-transistoren/diotec-semiconductor/"},
-  {"Symbol": "BC547C-CDI", "OriginalSymbol": "BC547C", "Producer": "CDIL", "Description": "Transistor: NPN; bipolar; 45V; 0,1A; 0,5W; TO92", "MinAmount": 1, "Multiples": 1, "Unit": "pcs"}
-], "Amount": 2, "PageNumber": 1}}
+{"status": "OK", "data": {"products": {"elements": [
+  {"symbol": "BC547C", "manufacturer_symbols": ["BC547C"], "manufacturer": {"id": 1, "name": "DIOTEC SEMICONDUCTOR"}, "description": "Transistor: NPN; bipolar; 45V; 0,1A; 0,5W; TO92", "minimal_amount": 10, "multiples": 10},
+  {"symbol": "BC547C-CDI", "manufacturer_symbols": [], "manufacturer": {"id": 2, "name": "CDIL"}, "description": "Transistor: NPN; bipolar; 45V; 0,1A; 0,5W; TO92", "minimal_amount": 1, "multiples": 1}
+]}}}
