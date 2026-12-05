@@ -2,12 +2,12 @@
 
 TME connection for the [Taxonomy Modeller](https://github.com/sfambach/wp-taxonomy-modeler) (WordPress plugin).
 
-**Status 0.0.1 (needs the modeller with D-1713, the limited HTTP port):**
+**Status 0.0.1 (needs modeller 0.2.343: limited HTTP port D-1713 and `StoredSecrets`; Taxmod Stock with `breaks` (Lager #347)):**
 
 - **Search API** (TME API v2, OAuth 2.0 client credentials (products/search + products/data)): with the private key and application secret of an application at developers.tme.eu (free, TME unlocks it) — tab «TME», stored encrypted in the modeller's vault, or `TAXTME_TOKEN` / `TAXTME_SECRET` in
   wp-config.php — the purchasing page «Einkauf» of [Taxmod Stock](https://github.com/sfambach/wp_tax_stock) shows
   TME offers per position beside those of the other suppliers (filter `taxmod_supplier_offers`, D-1027 E6): number,
-  maker and maker number, stock, minimum quantity and the price of the break the quantity reaches. Net prices in euro for Germany. An access token (OAuth 2.0, HTTP Basic with key and secret) is kept until shortly before it expires; the data calls carry it as Bearer.
+  maker and maker number, stock, minimum quantity and the price breaks as read (Taxmod Stock picks the break for the quantity bought). Net prices in euro for Germany. An access token (OAuth 2.0, HTTP Basic with key and secret) is kept until shortly before it expires; the data calls carry it as Bearer.
   A search is kept for an hour; every call goes through the modeller's limited HTTP port (D-1713: at most 2 calls a second). The tab has a test search.
 - **Not yet:** cart and order history.
 

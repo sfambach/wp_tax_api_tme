@@ -4,6 +4,8 @@ namespace TaxApiTme\WordPress;
 
 use Taxmod\Core\Description\InputKind;
 use Taxmod\WordPress\Admin\ListPage;
+use Taxmod\WordPress\Import\StoredSecret;
+use Taxmod\WordPress\Import\StoredSecrets;
 use TaxApiTme\Core\TmeApiError;
 
 /**
@@ -20,7 +22,7 @@ final class Plugin
      * The oldest modeller this release stands on (U3, W1-07): the gate asks it and the notice names it, so the two cannot
      * drift. A plain string — read before the modeller is loaded, it must name none of its classes (outage of 26.11.2026).
      */
-    public const MIN_MODELLER = '0.2.304';
+    public const MIN_MODELLER = '0.2.343';
     public const TAB     = 'tme';
 
     public static function boot(): void
@@ -28,7 +30,7 @@ final class Plugin
         add_action('plugins_loaded', static function (): void {
             load_plugin_textdomain('taxapitme', false, dirname(plugin_basename(dirname(__DIR__, 2) . '/wp-tax-api-tme.php')) . '/languages');
 
-            // D-1501: ListPage::field from 0.2.174; D-1661: ListPage::button with `action` from 0.2.304.
+            // D-1501: ListPage::field from 0.2.174; D-1661: ListPage::button with `action` from 0.2.304; D-1713 limits + StoredSecrets from 0.2.343.
             if (! class_exists(\Taxmod\WordPress\Plugin::class, false) || version_compare(\Taxmod\WordPress\Plugin::VERSION, self::MIN_MODELLER, '<')) {
                 add_action('admin_notices', static fn () => print '<div class="notice notice-warning"><p><strong>Taxmod TME:</strong> '
                     . esc_html(sprintf(
@@ -40,7 +42,7 @@ final class Plugin
                 return;
             }
 
-            add_filter('taxmod_supplier_offers', [self::class, 'offers'], 10, 3);
+            add_filter('taxmod_supplier_offers', [self::class, 'offers'], 10, 2);
             add_filter('taxmod_config_tabs', static fn (array $tabs): array => $tabs + [self::TAB => [
                 'title'   => 'TME',
                 'version' => self::VERSION,
@@ -58,21 +60,16 @@ final class Plugin
      * @param array<string, mixed> $offers `list` of offers plus optional `errors` (merchant => text)
      * @return array<string, mixed>
      */
-    public static function offers(mixed $offers, string $query, int $quantity = 1): array
+    public static function offers(mixed $offers, string $query): array
     {
         $offers = is_array($offers) ? $offers : [];
 
-        // D-1713: without the modeller's limited port no call goes out unbraked.
-        if (! Transport::available()) {
-            return $offers;
-        }
-
-        if ((new StoredKeys())->pair() === null) {
+        if ((self::keys())->values() === null) {
             return $offers;
         }
 
         try {
-            $offers['list'] = [...(array) ($offers['list'] ?? []), ...(new TmeClient())->search($query, $quantity)];
+            $offers['list'] = [...(array) ($offers['list'] ?? []), ...(new TmeClient(self::keys()))->search($query)];
         } catch (TmeApiError $e) {
             $offers['errors']['TME'] = self::message($e);
         }
@@ -83,7 +80,7 @@ final class Plugin
     /** The keys (never shown again once stored) and a test search, which writes nothing. */
     private static function render(): string
     {
-        $keys = new StoredKeys();
+        $keys = self::keys();
         $html = '<h3>' . esc_html__('API', 'taxapitme') . '</h3>';
 
         if ($keys->broken()) {
@@ -107,16 +104,12 @@ final class Plugin
         // D-1661: the button's act is the page again with the part number (assets/test-search.js), not the settings form.
         wp_enqueue_script('taxapitme-test-search', plugins_url('assets/test-search.js', dirname(__DIR__, 2) . '/wp-tax-api-tme.php'), [], self::VERSION, true);
 
-        if ($query === '' || $keys->pair() === null) {
+        if ($query === '' || $keys->values() === null) {
             return $html;
         }
 
-        if (! Transport::available()) {
-            return $html . '<div class="notice notice-warning inline"><p>' . esc_html__('The Taxonomy Modeller has no call limits yet (D-1713); update it first.', 'taxapitme') . '</p></div>';
-        }
-
         try {
-            $offers = (new TmeClient($keys))->search($query, 1);
+            $offers = (new TmeClient($keys))->search($query);
         } catch (TmeApiError $e) {
             return $html . '<div class="notice notice-error inline"><p>' . esc_html(self::message($e)) . '</p></div>';
         }
@@ -126,11 +119,11 @@ final class Plugin
         foreach (array_slice($offers, 0, 5) as $offer) {
             $rows[] = [$offer['url'] === '' ? esc_html($offer['number']) : \Taxmod\WordPress\Admin\Link::to($offer['url'], $offer['number']),
                 esc_html(trim($offer['maker'] . ' ' . $offer['maker_number'])), esc_html($offer['description']),
-                esc_html((string) $offer['stock']), esc_html(($offer['price'] ?? '—') . ' ' . $offer['currency'])];
+                esc_html((string) $offer['stock']), esc_html(self::breaks($offer))];
         }
 
         return $html . ListPage::grid([[__('TME symbol', 'taxapitme')], [__('Maker', 'taxapitme')], [__('Description', 'taxapitme')],
-            [__('In stock', 'taxapitme')], [__('Price (1 pc)', 'taxapitme')]], $rows, __('Nothing found.', 'taxapitme'));
+            [__('In stock', 'taxapitme')], [__('Price breaks', 'taxapitme')]], $rows, __('Nothing found.', 'taxapitme'));
     }
 
     /**
@@ -140,7 +133,7 @@ final class Plugin
      */
     private static function save(array $post): bool
     {
-        $keys = new StoredKeys();
+        $keys = self::keys();
 
         if ($keys->fromConstant()) {
             return true;
@@ -153,9 +146,9 @@ final class Plugin
         }
 
         $text = static fn (string $name): string => is_string($post[$name] ?? null) ? trim(sanitize_text_field($post[$name])) : '';
-        $keys->save($text('taxapitme_token'), $text('taxapitme_secret'));
+        $keys->save([$text('taxapitme_token'), $text('taxapitme_secret')]);
 
-        return $keys->pair() !== null;
+        return $keys->values() !== null;
     }
 
     private static function message(TmeApiError $e): string
@@ -179,5 +172,26 @@ final class Plugin
         return '<ol><li>' . esc_html__('Sign in at developers.tme.eu with the TME account and register an application; TME unlocks it after a short check.', 'taxapitme') . '</li><li>'
             . esc_html__('Enter its private key and application secret under «API» and try the test search, with words or a TME symbol.', 'taxapitme') . '</li></ol><p>'
             . esc_html__('The purchasing page of Taxmod Stock then shows TME offers per position, net prices in euro for Germany. A search is kept for an hour.', 'taxapitme') . '</p>';
+    }
+
+    /** The connection's keys, sealed in the modeller's vault (D-951), a constant in wp-config.php first (D-944). */
+    public static function keys(): StoredSecrets
+    {
+        return new StoredSecrets(
+            new StoredSecret('taxmod_tme_token', 'tme', 'TAXTME_TOKEN'),
+            new StoredSecret('taxmod_tme_secret', 'tme', 'TAXTME_SECRET'),
+        );
+    }
+
+    /**
+     * The breaks as read, «from quantity: price» — which one applies the purchasing page decides for the quantity bought.
+     *
+     * @param array<string, mixed> $offer
+     */
+    private static function breaks(array $offer): string
+    {
+        $breaks = array_map(static fn (array $b): string => $b[0] . ': ' . $b[1], (array) ($offer['breaks'] ?? []));
+
+        return $breaks === [] ? '—' : implode(' · ', $breaks) . ' ' . $offer['currency'];
     }
 }

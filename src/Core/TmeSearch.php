@@ -110,9 +110,9 @@ final class TmeSearch
      *
      * @param array<string, array<string, mixed>> $products from {@see products()}
      * @param array<string, mixed>                $data     the answer of products/data
-     * @return list<array{merchant: string, number: string, maker: string, maker_number: string, description: string, stock: int, price: string|null, currency: string, min: int, mult: int, url: string}>
+     * @return list<array{merchant: string, number: string, maker: string, maker_number: string, description: string, stock: int, breaks: list<array{0: int, 1: float|int|string}>, currency: string, min: int, mult: int, url: string}>
      */
-    public static function offers(array $products, array $data, int $quantity): array
+    public static function offers(array $products, array $data): array
     {
         self::check($data);
         $priced = [];
@@ -143,7 +143,7 @@ final class TmeSearch
                 'maker_number' => trim($makers[0] ?? ''),
                 'description'  => trim((string) ($product['description'] ?? '')),
                 'stock'        => (int) ($row['stock_quantity'] ?? 0),
-                'price'        => PriceBreaks::pick($breaks, $quantity),
+                'breaks'       => $breaks,
                 'currency'     => $breaks === [] ? '' : (string) ($row['prices']['currency'] ?? 'EUR'),
                 'min'          => max(1, (int) ($product['minimal_amount'] ?? 1)),
                 'mult'         => max(1, (int) ($product['multiples'] ?? 1)),

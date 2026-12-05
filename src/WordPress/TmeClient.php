@@ -2,9 +2,12 @@
 
 namespace TaxApiTme\WordPress;
 
+use Taxmod\Core\Http\CallLimit;
 use Taxmod\Core\Http\HttpRequest;
 use Taxmod\Core\Http\HttpResponse;
 use Taxmod\Core\Http\HttpTransport;
+use Taxmod\WordPress\Http\WpHttpTransport;
+use Taxmod\WordPress\Import\StoredSecrets;
 use TaxApiTme\Core\TmeApiError;
 use TaxApiTme\Core\TmeSearch;
 
@@ -18,28 +21,34 @@ final class TmeClient
 
     private readonly HttpTransport $transport;
 
-    public function __construct(private readonly StoredKeys $keys = new StoredKeys(), ?HttpTransport $transport = null)
+    public function __construct(private readonly StoredSecrets $keys, ?HttpTransport $transport = null)
     {
-        $this->transport = $transport ?? Transport::make();
+        // D-1713: the supplier's limits on the modeller's port; no brake of the module's own.
+        $this->transport = $transport ?? WpHttpTransport::limited(
+            static fn (string $reason): \Throwable => TmeApiError::unreachable($reason),
+            CallLimit::perSecond('tme', 2),
+            static fn (string $why, CallLimit $limit): \Throwable => $why === 'day' ? TmeApiError::dayUsed($limit->perDay) : TmeApiError::busy(),
+            timeout: 15,
+        );
     }
 
     /**
      * @return list<array<string, mixed>> offers, see {@see TmeSearch::offers()}
      */
-    public function search(string $query, int $quantity): array
+    public function search(string $query): array
     {
         $url   = TmeSearch::searchUrl($query);
         $cache = 'taxtme_s_' . md5($url);
         $kept  = get_transient($cache);
 
         if (is_array($kept) && isset($kept['products'], $kept['data'])) {
-            return TmeSearch::offers($kept['products'], $kept['data'], max(1, $quantity));
+            return TmeSearch::offers($kept['products'], $kept['data']);
         }
 
         $token    = $this->token();
         $products = TmeSearch::products($this->get($url, $token));
         $data     = $products === [] ? ['status' => 'OK', 'data' => ['elements' => []]] : $this->get(TmeSearch::dataUrl(array_keys($products)), $token);
-        $offers   = TmeSearch::offers($products, $data, max(1, $quantity));
+        $offers   = TmeSearch::offers($products, $data);
         set_transient($cache, ['products' => $products, 'data' => $data], self::CACHE);
 
         return $offers;
@@ -47,7 +56,7 @@ final class TmeClient
 
     private function token(): string
     {
-        [$key, $secret] = $this->keys->pair() ?? throw TmeApiError::noKey();
+        [$key, $secret] = $this->keys->values() ?? throw TmeApiError::noKey();
         $cache          = 'taxtme_t_' . md5($key);
         $token          = get_transient($cache);
 

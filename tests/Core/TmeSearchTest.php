@@ -34,13 +34,12 @@ final class TmeSearchTest extends TestCase
     {
         $products = TmeSearch::products(json_decode((string) file_get_contents(__DIR__ . '/fixtures/search-bc547c.json'), true));
         $data     = json_decode((string) file_get_contents(__DIR__ . '/fixtures/prices-bc547c.json'), true);
-        $offers   = TmeSearch::offers($products, $data, 25);
+        $offers   = TmeSearch::offers($products, $data);
 
         self::assertSame(['BC547C', 'BC547C-CDI'], array_keys($products));
-        self::assertSame(['TME', 'BC547C', 'DIOTEC SEMICONDUCTOR', 'BC547C', 48000, '0.0458', 'EUR', 10, 10], [$offers[0]['merchant'], $offers[0]['number'], $offers[0]['maker'], $offers[0]['maker_number'], $offers[0]['stock'], $offers[0]['price'], $offers[0]['currency'], $offers[0]['min'], $offers[0]['mult']]);
+        self::assertSame(['TME', 'BC547C', 'DIOTEC SEMICONDUCTOR', 'BC547C', 48000, [[10, 0.0458], [100, 0.0273], [1000, 0.0168]], 'EUR', 10, 10], [$offers[0]['merchant'], $offers[0]['number'], $offers[0]['maker'], $offers[0]['maker_number'], $offers[0]['stock'], $offers[0]['breaks'], $offers[0]['currency'], $offers[0]['min'], $offers[0]['mult']]);
         self::assertSame('https://www.tme.eu/de/details/bc547c/', $offers[0]['url']);
-        self::assertSame('0.0273', TmeSearch::offers($products, $data, 250)[0]['price']);
-        self::assertSame([null, '', ''], [$offers[1]['price'], $offers[1]['currency'], $offers[1]['maker_number']]);
+        self::assertSame([[], '', ''], [$offers[1]['breaks'], $offers[1]['currency'], $offers[1]['maker_number']]);
     }
 
     public function testAnErrorAnswerIsARefusal(): void

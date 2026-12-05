@@ -17,7 +17,7 @@ return [
         'No TME private key stored.'                                                                                                                  => 'Kein TME-Private-Key gespeichert.',
         'Nothing found.'                                                                                                                        => 'Nichts gefunden.',
         'Nothing to search for.'                                                                                                                => 'Nichts zu suchen.',
-        'Price (1 pc)'                                                                                                                          => 'Preis (1 Stk.)',
+        'Price breaks'                                                                                                                          => 'Preisstaffel',
         'Search'                                                                                                                                => 'Suchen',
         'Sign in at developers.tme.eu with the TME account and register an application; TME unlocks it after a short check.'                    => 'Auf developers.tme.eu mit dem TME-Konto anmelden und eine Anwendung registrieren; TME schaltet sie nach kurzer Prüfung frei.',
         'TME not reachable: %s'                                                                                                                 => 'TME nicht erreichbar: %s',
@@ -32,6 +32,5 @@ return [
         'stored — leave empty to keep it'                                                                                                       => 'gespeichert — leer lassen, um ihn zu behalten',
         'The %s calls of today are used up; searches made before still show.' => 'Die %s Abfragen von heute sind aufgebraucht; frühere Suchen werden weiter angezeigt.',
         'Too many calls just now; the supplier is left alone for a minute.' => 'Gerade zu viele Abfragen; der Händler wird eine Minute in Ruhe gelassen.',
-        'The Taxonomy Modeller has no call limits yet (D-1713); update it first.' => 'Der Taxonomy Modeller hat noch keine Abfrage-Limits (D-1713); bitte zuerst aktualisieren.',
     ],
 ];
