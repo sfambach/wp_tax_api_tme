@@ -1,0 +1,4 @@
+{"status": "OK", "data": {"products": {"elements": [
+  {"symbol": "BC547C", "manufacturer_symbols": ["BC547C"], "manufacturer": {"id": 1, "name": "DIOTEC SEMICONDUCTOR"}, "description": "Transistor: NPN; bipolar; 45V; 0,1A; 0,5W; TO92", "minimal_amount": 10, "multiples": 10},
+  {"symbol": "BC547C-CDI", "manufacturer_symbols": [], "manufacturer": {"id": 2, "name": "CDIL"}, "description": "Transistor: NPN; bipolar; 45V; 0,1A; 0,5W; TO92", "minimal_amount": 1, "multiples": 1}
+]}}}
