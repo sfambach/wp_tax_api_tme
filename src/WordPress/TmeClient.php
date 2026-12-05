@@ -2,18 +2,20 @@
 
 namespace TaxApiTme\WordPress;
 
+use Taxmod\Core\Http\HttpRequest;
+use Taxmod\Core\Http\HttpTransport;
 use TaxApiTme\Core\TmeApiError;
 use TaxApiTme\Core\TmeSearch;
 
 /**
- * The calls to TME over WordPress HTTP: search, then prices and stock of the symbols found. Both answers are kept for an
+ * The calls to TME over the modeller's limited port (D-1713): search, then prices and stock of the symbols found. Both answers are kept for an
  * hour per query, so the purchasing page does not ask TME again on every reload.
  */
 final class TmeClient
 {
     private const CACHE = 3600;
 
-    public function __construct(private readonly StoredKeys $keys = new StoredKeys())
+    public function __construct(private readonly StoredKeys $keys = new StoredKeys(), private readonly ?HttpTransport $transport = null)
     {
     }
 
@@ -46,17 +48,11 @@ final class TmeClient
     {
         [$token, $secret] = $this->keys->pair() ?? throw TmeApiError::noKey();
         $call             = TmeSearch::signed($action, $parameters, $token, $secret);
-        Throttle::before();
-        $response         = wp_remote_post($call['url'], ['timeout' => 15, 'body' => $call['body']]);
+        $response         = ($this->transport ?? Transport::make())->send(new HttpRequest('POST', $call['url'], ['Content-Type' => 'application/x-www-form-urlencoded', 'Accept' => 'application/json'], http_build_query($call['body'], '', '&', PHP_QUERY_RFC3986)));
+        $answer           = $response->json();
 
-        if (is_wp_error($response)) {
-            throw TmeApiError::unreachable($response->get_error_message());
-        }
-
-        $answer = json_decode((string) wp_remote_retrieve_body($response), true);
-
-        if (! is_array($answer)) {
-            throw TmeApiError::unreachable('HTTP ' . wp_remote_retrieve_response_code($response));
+        if ($answer === []) {
+            throw TmeApiError::unreachable('HTTP ' . $response->status);
         }
 
         return $answer;
