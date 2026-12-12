@@ -99,7 +99,7 @@ final class Plugin
                 . '</td></tr></tbody></table>';
 
         $query = isset($_GET['taxapitme_test']) ? sanitize_text_field(wp_unslash((string) $_GET['taxapitme_test'])) : '';
-        $html .= '<h3>' . esc_html__('Test search', 'taxapitme') . '</h3><p>' . ListPage::field(InputKind::Line, '', $query, ['id' => 'taxapitme_test', 'placeholder' => 'BC547C']) . ' '
+        $html .= '<h3>' . esc_html__('Test search', 'taxapitme') . '</h3><p>' . ListPage::field(InputKind::Line, '', $query === '' ? 'BC547' : $query, ['id' => 'taxapitme_test', 'placeholder' => 'BC547C']) . ' '
             . ListPage::button(__('Search', 'taxapitme'), action: 'taxapitme-test') . '</p>';
         // D-1661: the button's act is the page again with the part number (assets/test-search.js), not the settings form.
         wp_enqueue_script('taxapitme-test-search', plugins_url('assets/test-search.js', dirname(__DIR__, 2) . '/wp-tax-api-tme.php'), [], self::VERSION, true);
