@@ -17,7 +17,7 @@ use TaxApiTme\Core\TmeApiError;
  */
 final class Plugin
 {
-    public const VERSION = '0.0.2';
+    public const VERSION = '0.0.3';
     /**
      * The oldest modeller this release stands on (U3, W1-07): the gate asks it and the notice names it, so the two cannot
      * drift. A plain string — read before the modeller is loaded, it must name none of its classes (outage of 26.11.2026).
@@ -90,13 +90,11 @@ final class Plugin
         $placeholder = $keys->isStored() ? __('stored — leave empty to keep it', 'taxapitme') : '';
         $html       .= $keys->fromConstant()
             ? '<p>' . esc_html__('The keys come from TAXTME_TOKEN and TAXTME_SECRET in wp-config.php.', 'taxapitme') . '</p>'
-            : '<table class="form-table" role="presentation"><tbody><tr><th scope="row"><label for="taxapitme_token">' . esc_html__('Private key', 'taxapitme') . '</label></th><td>'
-                . ListPage::field(InputKind::Secret, 'taxapitme_token', '', ['id' => 'taxapitme_token', 'size' => 40, 'placeholder' => $placeholder]) . '</td></tr>'
-                . '<tr><th scope="row"><label for="taxapitme_secret">' . esc_html__('App secret', 'taxapitme') . '</label></th><td>'
-                . ListPage::field(InputKind::Secret, 'taxapitme_secret', '', ['id' => 'taxapitme_secret', 'size' => 40, 'placeholder' => $placeholder])
-                . '<p class="description">' . esc_html__('From developers.tme.eu › My applications (API v2): the private key and the application secret. Both are stored encrypted.', 'taxapitme') . '</p>'
-                . ($keys->isStored() ? '<p><label>' . ListPage::field(InputKind::Flag, 'taxapitme_forget') . ' ' . esc_html__('Delete the stored keys', 'taxapitme') . '</label></p>' : '')
-                . '</td></tr></tbody></table>';
+            : ListPage::settings([
+                ['label' => __('Private key', 'taxapitme'), 'control' => ListPage::field(InputKind::Secret, 'taxapitme_token', '', ['id' => 'taxapitme_token', 'size' => 40, 'placeholder' => $placeholder]), 'for' => 'taxapitme_token'],
+                ['label' => __('App secret', 'taxapitme'), 'control' => ListPage::field(InputKind::Secret, 'taxapitme_secret', '', ['id' => 'taxapitme_secret', 'size' => 40, 'placeholder' => $placeholder]), 'for' => 'taxapitme_secret', 'hint' => __('From developers.tme.eu › My applications (API v2): the private key and the application secret. Both are stored encrypted.', 'taxapitme')],
+                ...($keys->isStored() ? [['label' => __('Delete the stored keys', 'taxapitme'), 'control' => ListPage::field(InputKind::Flag, 'taxapitme_forget')]] : []),
+            ]);
 
         $query = isset($_GET['taxapitme_test']) ? sanitize_text_field(wp_unslash((string) $_GET['taxapitme_test'])) : '';
         $html .= '<h3>' . esc_html__('Test search', 'taxapitme') . '</h3><p>' . ListPage::field(InputKind::Line, '', $query === '' ? 'BC547' : $query, ['id' => 'taxapitme_test', 'placeholder' => 'BC547C']) . ' '
@@ -122,7 +120,7 @@ final class Plugin
                 esc_html((string) $offer['stock']), esc_html(self::breaks($offer))];
         }
 
-        return $html . ListPage::grid([[__('TME symbol', 'taxapitme')], [__('Maker', 'taxapitme')], [__('Description', 'taxapitme')],
+        return $html . \Taxmod\WordPress\Admin\Table::plain([[__('TME symbol', 'taxapitme')], [__('Maker', 'taxapitme')], [__('Description', 'taxapitme')],
             [__('In stock', 'taxapitme')], [__('Price breaks', 'taxapitme')]], $rows, __('Nothing found.', 'taxapitme'));
     }
 
