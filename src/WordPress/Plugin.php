@@ -22,7 +22,7 @@ final class Plugin
      * The oldest modeller this release stands on (U3, W1-07): the gate asks it and the notice names it, so the two cannot
      * drift. A plain string — read before the modeller is loaded, it must name none of its classes (outage of 26.11.2026).
      */
-    public const MIN_MODELLER = '0.2.343';
+    public const MIN_MODELLER = '0.2.413';
     public const TAB     = 'tme';
 
     public static function boot(): void
@@ -30,7 +30,7 @@ final class Plugin
         add_action('plugins_loaded', static function (): void {
             load_plugin_textdomain('taxapitme', false, dirname(plugin_basename(dirname(__DIR__, 2) . '/wp-tax-api-tme.php')) . '/languages');
 
-            // D-1501: ListPage::field from 0.2.174; D-1661: ListPage::button with `action` from 0.2.304; D-1713 limits + StoredSecrets from 0.2.343.
+            // D-1501: ListPage::field from 0.2.174; D-1661: ListPage::button with `action` from 0.2.304; D-1713 limits + StoredSecrets from 0.2.343; ListPage::breaks from 0.2.413 (Prüftor: set to the modeller release that brings it).
             if (! class_exists(\Taxmod\WordPress\Plugin::class, false) || version_compare(\Taxmod\WordPress\Plugin::VERSION, self::MIN_MODELLER, '<')) {
                 add_action('admin_notices', static fn () => print '<div class="notice notice-warning"><p><strong>Taxmod TME:</strong> '
                     . esc_html(sprintf(
@@ -182,22 +182,13 @@ final class Plugin
     }
 
     /**
-     * The breaks as read, one per line «from 10: 0,094 EUR» in the site's decimal sign (Stefan 18.12.: one long line was hard to
-     * read) — which one applies the purchasing page decides for the quantity bought. Escaped here.
+     * The breaks as read, one per line in the site's notation (the modeller's shared {@see ListPage::breaks()}) — which one
+     * applies the purchasing page decides for the quantity bought.
      *
      * @param array<string, mixed> $offer
      */
     private static function breaks(array $offer): string
     {
-        $currency = (string) ($offer['currency'] ?? '');
-        $lines    = array_map(static fn (array $b): string => esc_html(sprintf(
-            /* translators: 1: the quantity from which the price holds, 2: the unit price, 3: the currency code */
-            __('from %1$s: %2$s %3$s', 'taxapitme'),
-            number_format_i18n((int) $b[0]),
-            ListPage::number((float) $b[1], 4),
-            $currency
-        )), (array) ($offer['breaks'] ?? []));
-
-        return $lines === [] ? '—' : implode('<br>', $lines);
+        return ListPage::breaks((array) ($offer['breaks'] ?? []), (string) ($offer['currency'] ?? ''));
     }
 }

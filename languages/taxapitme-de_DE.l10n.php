@@ -17,7 +17,6 @@ return [
         'No TME private key stored.'                                                                                                                  => 'Kein TME-Private-Key gespeichert.',
         'Nothing found.'                                                                                                                        => 'Nichts gefunden.',
         'Nothing to search for.'                                                                                                                => 'Nichts zu suchen.',
-        'from %1$s: %2$s %3$s'                                                                                                                  => 'ab %1$s: %2$s %3$s',
         'Price breaks'                                                                                                                          => 'Preisstaffel',
         'Search'                                                                                                                                => 'Suchen',
         'Sign in at developers.tme.eu with the TME account and register an application; TME unlocks it after a short check.'                    => 'Auf developers.tme.eu mit dem TME-Konto anmelden und eine Anwendung registrieren; TME schaltet sie nach kurzer Prüfung frei.',
