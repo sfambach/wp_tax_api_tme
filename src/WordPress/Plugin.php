@@ -117,7 +117,7 @@ final class Plugin
         foreach (array_slice($offers, 0, 5) as $offer) {
             $rows[] = [$offer['url'] === '' ? esc_html($offer['number']) : \Taxmod\WordPress\Admin\Link::to($offer['url'], $offer['number']),
                 esc_html(trim($offer['maker'] . ' ' . $offer['maker_number'])), esc_html($offer['description']),
-                esc_html((string) $offer['stock']), esc_html(self::breaks($offer))];
+                esc_html((string) $offer['stock']), self::breaks($offer)];
         }
 
         return $html . \Taxmod\WordPress\Admin\Table::plain([[__('TME symbol', 'taxapitme')], [__('Maker', 'taxapitme')], [__('Description', 'taxapitme')],
@@ -182,14 +182,22 @@ final class Plugin
     }
 
     /**
-     * The breaks as read, «from quantity: price» — which one applies the purchasing page decides for the quantity bought.
+     * The breaks as read, one per line «from 10: 0,094 EUR» in the site's decimal sign (Stefan 18.12.: one long line was hard to
+     * read) — which one applies the purchasing page decides for the quantity bought. Escaped here.
      *
      * @param array<string, mixed> $offer
      */
     private static function breaks(array $offer): string
     {
-        $breaks = array_map(static fn (array $b): string => $b[0] . ': ' . $b[1], (array) ($offer['breaks'] ?? []));
+        $currency = (string) ($offer['currency'] ?? '');
+        $lines    = array_map(static fn (array $b): string => esc_html(sprintf(
+            /* translators: 1: the quantity from which the price holds, 2: the unit price, 3: the currency code */
+            __('from %1$s: %2$s %3$s', 'taxapitme'),
+            number_format_i18n((int) $b[0]),
+            ListPage::number((float) $b[1], 4),
+            $currency
+        )), (array) ($offer['breaks'] ?? []));
 
-        return $breaks === [] ? '—' : implode(' · ', $breaks) . ' ' . $offer['currency'];
+        return $lines === [] ? '—' : implode('<br>', $lines);
     }
 }
