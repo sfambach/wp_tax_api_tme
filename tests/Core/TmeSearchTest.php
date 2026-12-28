@@ -38,6 +38,8 @@ final class TmeSearchTest extends TestCase
 
         self::assertSame(['BC547C', 'BC547C-CDI'], array_keys($products));
         self::assertSame(['TME', 'BC547C', 'DIOTEC SEMICONDUCTOR', 'BC547C', 48000, [[10, 0.0458], [100, 0.0273], [1000, 0.0168]], 'EUR', 10, 10], [$offers[0]['merchant'], $offers[0]['number'], $offers[0]['maker'], $offers[0]['maker_number'], $offers[0]['stock'], $offers[0]['breaks'], $offers[0]['currency'], $offers[0]['min'], $offers[0]['mult']]);
+        // Lager 28.12.: the price comes without VAT, the comparison puts it on.
+        self::assertTrue($offers[0]['net']);
         self::assertSame('https://www.tme.eu/de/details/bc547c/', $offers[0]['url']);
         self::assertSame([[], '', ''], [$offers[1]['breaks'], $offers[1]['currency'], $offers[1]['maker_number']]);
         self::assertArrayNotHasKey('found', $offers[0]);

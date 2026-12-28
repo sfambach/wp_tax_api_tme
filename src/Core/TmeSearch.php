@@ -149,6 +149,8 @@ final class TmeSearch
                 'stock'        => (int) ($row['stock_quantity'] ?? 0),
                 'breaks'       => $breaks,
                 'currency'     => $breaks === [] ? '' : (string) ($row['prices']['currency'] ?? 'EUR'),
+                // Lager 28.12. (cost price with tax): TME says itself whether its prices are net (`prices.type` NET) or gross.
+                'net'          => strtoupper((string) ($row['prices']['type'] ?? 'NET')) !== 'GROSS',
                 'min'          => max(1, (int) ($product['minimal_amount'] ?? 1)),
                 'mult'         => max(1, (int) ($product['multiples'] ?? 1)),
                 'url'          => 'https://www.tme.eu/de/details/' . rawurlencode(strtolower((string) $symbol)) . '/',
