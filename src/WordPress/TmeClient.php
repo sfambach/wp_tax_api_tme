@@ -42,14 +42,16 @@ final class TmeClient
         $kept  = get_transient($cache);
 
         if (is_array($kept) && isset($kept['products'], $kept['data'])) {
-            return TmeSearch::offers($kept['products'], $kept['data']);
+            return TmeSearch::offers($kept['products'], $kept['data'], isset($kept['total']) ? (int) $kept['total'] : null);
         }
 
         $token    = $this->token();
-        $products = TmeSearch::products($this->get($url, $token));
+        $answer   = $this->get($url, $token);
+        $products = TmeSearch::products($answer);
+        $total    = TmeSearch::total($answer);
         $data     = $products === [] ? ['status' => 'OK', 'data' => ['elements' => []]] : $this->get(TmeSearch::dataUrl(array_keys($products)), $token);
-        $offers   = TmeSearch::offers($products, $data);
-        set_transient($cache, ['products' => $products, 'data' => $data], self::CACHE);
+        $offers   = TmeSearch::offers($products, $data, $total);
+        set_transient($cache, ['products' => $products, 'data' => $data, 'total' => $total], self::CACHE);
 
         return $offers;
     }

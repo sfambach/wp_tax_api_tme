@@ -24,8 +24,11 @@ final class TmeSearch
     public const SEARCH   = '/products/search';
     public const DATA     = '/products/data';
 
-    /** Symbols priced per search; TME prices up to 50 symbols in one call. */
-    private const RECORDS = 10;
+    /**
+     * Symbols priced per search; TME prices up to 50 symbols in one call. Live 28.12. (Stefan: CF1/4W-2R7 missing for «2R7»):
+     * 10 left the THT resistors out behind SMD parts; 20 is TME's page of a search (API manual: 20 products a page).
+     */
+    private const RECORDS = 20;
 
     /**
      * The headers and form body of the token request.
@@ -110,9 +113,10 @@ final class TmeSearch
      *
      * @param array<string, array<string, mixed>> $products from {@see products()}
      * @param array<string, mixed>                $data     the answer of products/data
+     * @param int|null                            $total    products found at TME in all ({@see total()}); `found` on each offer when more than shown
      * @return list<array{merchant: string, number: string, maker: string, maker_number: string, description: string, stock: int, breaks: list<array{0: int, 1: float|int|string}>, currency: string, min: int, mult: int, url: string}>
      */
-    public static function offers(array $products, array $data): array
+    public static function offers(array $products, array $data, ?int $total = null): array
     {
         self::check($data);
         $priced = [];
@@ -148,10 +152,29 @@ final class TmeSearch
                 'min'          => max(1, (int) ($product['minimal_amount'] ?? 1)),
                 'mult'         => max(1, (int) ($product['multiples'] ?? 1)),
                 'url'          => 'https://www.tme.eu/de/details/' . rawurlencode(strtolower((string) $symbol)) . '/',
-            ];
+            ] + ($total !== null && $total > count($products) ? ['found' => $total] : []);
         }
 
         return $out;
+    }
+
+    /**
+     * Live 28.12.: how many products the search found at TME in all, when the answer says so — more than shown is told on the
+     * purchasing page. The field's name is read from the v2 answer and its v1 forerunner («Amount»).
+     *
+     * @param array<string, mixed> $answer
+     */
+    public static function total(array $answer): ?int
+    {
+        $products = is_array($answer['data']['products'] ?? null) ? $answer['data']['products'] : [];
+
+        foreach ([$products['total'] ?? null, $products['amount'] ?? null, $products['count'] ?? null, $answer['data']['total'] ?? null, $answer['data']['amount'] ?? null, $answer['data']['Amount'] ?? null] as $value) {
+            if (is_numeric($value)) {
+                return (int) $value;
+            }
+        }
+
+        return null;
     }
 
     /** @param array<string, mixed> $answer */
