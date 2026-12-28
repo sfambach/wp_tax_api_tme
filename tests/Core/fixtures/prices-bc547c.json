@@ -1,4 +1,0 @@
-{"status": "OK", "data": {"elements": [
-  {"symbol": "BC547C", "stock_quantity": 48000, "unit": {"id": "pcs"}, "prices": {"elements": [{"amount": 10, "price": 0.0458, "special": false}, {"amount": 100, "price": 0.0273}, {"amount": 1000, "price": 0.0168}], "currency": "EUR", "type": "NET"}},
-  {"symbol": "BC547C-CDI", "stock_quantity": 0, "prices": {"elements": [], "currency": "EUR"}}
-]}}
