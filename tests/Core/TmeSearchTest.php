@@ -23,7 +23,7 @@ final class TmeSearchTest extends TestCase
 
     public function testSearchAndDataAddresses(): void
     {
-        self::assertSame('https://api.tme.eu/products/search?country=DE&scope%5B%5D=products&phrase=BC%20547&limit=10', TmeSearch::searchUrl(' BC 547 '));
+        self::assertSame('https://api.tme.eu/products/search?country=DE&scope%5B%5D=products&phrase=BC%20547&limit=20', TmeSearch::searchUrl(' BC 547 '));
         self::assertSame('https://api.tme.eu/products/data?country=DE&currency=EUR&scope%5B%5D=prices&scope%5B%5D=stock&symbols%5B%5D=A&symbols%5B%5D=B', TmeSearch::dataUrl(['A', 'B']));
 
         $this->expectException(TmeApiError::class);
@@ -40,6 +40,19 @@ final class TmeSearchTest extends TestCase
         self::assertSame(['TME', 'BC547C', 'DIOTEC SEMICONDUCTOR', 'BC547C', 48000, [[10, 0.0458], [100, 0.0273], [1000, 0.0168]], 'EUR', 10, 10], [$offers[0]['merchant'], $offers[0]['number'], $offers[0]['maker'], $offers[0]['maker_number'], $offers[0]['stock'], $offers[0]['breaks'], $offers[0]['currency'], $offers[0]['min'], $offers[0]['mult']]);
         self::assertSame('https://www.tme.eu/de/details/bc547c/', $offers[0]['url']);
         self::assertSame([[], '', ''], [$offers[1]['breaks'], $offers[1]['currency'], $offers[1]['maker_number']]);
+        self::assertArrayNotHasKey('found', $offers[0]);
+    }
+
+    public function testMoreFoundThanShownIsTold(): void
+    {
+        $answer   = ['status' => 'OK', 'data' => ['products' => ['total' => 137, 'elements' => [['symbol' => 'CF1/4W-2R7', 'minimal_amount' => 100, 'multiples' => 100]]]]];
+        $products = TmeSearch::products($answer);
+        $offers   = TmeSearch::offers($products, ['status' => 'OK', 'data' => ['elements' => []]], TmeSearch::total($answer));
+
+        self::assertSame(137, TmeSearch::total($answer));
+        self::assertSame(137, $offers[0]['found']);
+        self::assertSame([100, 100], [$offers[0]['min'], $offers[0]['mult']]);
+        self::assertNull(TmeSearch::total(['status' => 'OK', 'data' => ['products' => ['elements' => []]]]));
     }
 
     public function testAnErrorAnswerIsARefusal(): void
